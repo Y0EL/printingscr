@@ -14,6 +14,7 @@ from reportlab.lib.utils import ImageReader
 import zipfile
 from PyPDF2 import PdfMerger, PdfReader, PdfWriter
 import sys
+from reportlab.pdfbase.cidfonts import UnicodeCIDFont
 
 # 设置编码为UTF-8
 if sys.version_info[0] < 3:
@@ -28,6 +29,28 @@ try:
 except:
     # 如果字体不可用，使用默认字体
     pass
+
+# 注册内置的CID CJK字体作为回退（无需提供ttf/ttc文件）
+try:
+    pdfmetrics.registerFont(UnicodeCIDFont('STSong-Light'))  # 中文
+    pdfmetrics.registerFont(UnicodeCIDFont('HeiseiKakuGo-W5'))  # 日文
+except:
+    pass
+
+def _pick_cjk_font(use_bold=False, language='mandarin'):
+    """选择可用的CJK字体（优先本地TTF，其次CID字体，最后Helvetica）。"""
+    registered = set(pdfmetrics.getRegisteredFontNames())
+    candidates = []
+    if language == 'mandarin':
+        candidates = ['SimHei' if use_bold else 'SimSun', 'STSong-Light']
+    elif language == 'japanese':
+        candidates = ['HeiseiKakuGo-W5']
+    else:
+        candidates = ['Helvetica-Bold' if use_bold else 'Helvetica']
+    for name in candidates:
+        if name in registered:
+            return name
+    return 'Helvetica-Bold' if use_bold else 'Helvetica'
 
 CASHIERS = [
     # Mandarin
@@ -328,18 +351,9 @@ def create_receipt(store_name, items, total, payment_method, receipt_date, logo_
     width, height = 45 * mm, 210 * mm
     c = canvas.Canvas(buffer, pagesize=(width, height))
 
-    # 使用支持中文的字体
-    try:
-        # 尝试使用支持中文的字体
-        if use_bold:
-            font = "SimHei"  # 黑体
-        else:
-            font = "SimSun"  # 宋体
-        c.setFont(font, 8)
-    except:
-        # 如果失败，使用默认字体
-        font = "Helvetica"
-        c.setFont(font, 8)
+    # 选择可用字体（优先本地TTF，其次CID字体，最后Helvetica）
+    font = _pick_cjk_font(use_bold=use_bold, language=language)
+    c.setFont(font, 8)
 
     left_indent = 2 * mm
     x = left_indent
@@ -758,14 +772,8 @@ def create_multiple_receipts_pdf(num_receipts=2, store_name=None, logo_path=None
         receipt_no_text = "收据号"
         
         # Header
-        try:
-            # 尝试使用支持中文的字体
-            if use_bold:
-                font = "SimHei"  # 黑体
-            else:
-                font = "SimSun"  # 宋体
-        except:
-            font = "Helvetica-Bold" if use_bold else "Helvetica"
+            # 选择可用字体（优先本地TTF，其次CID字体）
+        font = _pick_cjk_font(use_bold=use_bold, language=language)
         
         left_indent = 2 * mm
         x = left_indent
