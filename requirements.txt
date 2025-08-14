@@ -1,4 +1,3 @@
 Pillow
 reportlab
 PyPDF2
-apt-get install -y fonts-noto-cjk fonts-arphic-ukai fonts-arphic-uming
